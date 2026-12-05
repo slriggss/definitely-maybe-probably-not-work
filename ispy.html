@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>I Spy</title><link rel="stylesheet" href="style.css">
 <style>
-  #pile{display:block;width:100%;max-width:900px;aspect-ratio:3/2;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:radial-gradient(#3b3126,#1e1812);cursor:grab;touch-action:none}
+  #pile{display:block;width:min(100%,900px,max(480px,calc((100vh - 345px) * 1.5)));aspect-ratio:3/2;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:radial-gradient(#3b3126,#1e1812);cursor:grab;touch-action:none}
   #pile.dig{cursor:grabbing}
 </style></head>
 <body>
@@ -60,6 +60,7 @@ function build(){
   });
   shuffle(items);
   for(let i=0;i<80;i++) physics(true); // settle into a pile
+  wake();
 }
 function physics(settle){
   const R=SIZE*.46;
@@ -96,17 +97,30 @@ function dig(px,py,mx,my){
     it.vy+=f*(my*.4+ny*speed*.25);
   }
 }
+// Drawing emoji as text is slow, so each one is drawn once and then reused as a picture.
+const BIG=SIZE*1.15, BOX=Math.ceil(BIG*1.5), sprites=new Map();
+function sprite(e){
+  let c=sprites.get(e);
+  if(!c){
+    c=document.createElement('canvas'); c.width=c.height=BOX*dpr;
+    const g=c.getContext('2d'); g.scale(dpr,dpr); g.textAlign='center'; g.textBaseline='middle';
+    g.font=`${BIG}px "Segoe UI Emoji","Apple Color Emoji",serif`; g.fillText(e,BOX/2,BOX/2+2);
+    sprites.set(e,c);
+  }
+  return c;
+}
 function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  ctx.textAlign='center'; ctx.textBaseline='middle';
   for(const it of items){
     ctx.save(); ctx.translate(it.x,it.y);
     if(it.found){ctx.beginPath();ctx.arc(0,0,SIZE*.55,0,7);ctx.fillStyle='rgba(227,179,65,.3)';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#e3b341';ctx.stroke();}
-    ctx.rotate(it.rot); ctx.font=`${SIZE*it.s}px "Segoe UI Emoji","Apple Color Emoji",serif`;
-    ctx.fillText(it.e,0,2); ctx.restore();
+    ctx.rotate(it.rot); const w=BOX*it.s/1.15; ctx.drawImage(sprite(it.e),-w/2,-w/2,w,w); ctx.restore();
   }
 }
-function loop(){physics(false);draw();requestAnimationFrame(loop);}
+// Animate only while digging and while the pile settles afterwards; otherwise do nothing.
+let frame=0, awake=0;
+function loop(){ physics(false); draw(); frame=--awake>0?requestAnimationFrame(loop):0; }
+function wake(){ awake=90; if(!frame) frame=requestAnimationFrame(loop); }
 
 const MISS=['Nope.','Not that.','Warmer. Actually, colder.','That is just clutter.','Have you tried looking harder?','Close, but no.'];
 let m=0;
@@ -125,8 +139,8 @@ function click(px,py){
 let down=false,last=null,moved=0,start=null;
 const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];};
 cv.addEventListener('pointerdown',e=>{down=true;moved=0;last=start=pt(e);cv.setPointerCapture(e.pointerId);cv.classList.add('dig');});
-cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);const mx=p[0]-last[0],my=p[1]-last[1];moved+=Math.hypot(mx,my);dig(p[0],p[1],mx,my);last=p;});
-const end=e=>{if(!down)return;down=false;cv.classList.remove('dig');if(moved<8)click(start[0],start[1]);};
+cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);const mx=p[0]-last[0],my=p[1]-last[1];moved+=Math.hypot(mx,my);dig(p[0],p[1],mx,my);last=p;wake();});
+const end=e=>{if(!down)return;down=false;cv.classList.remove('dig');if(moved<8){click(start[0],start[1]);wake();}};
 cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',()=>{down=false;cv.classList.remove('dig');});
 $('reset').onclick=build;
 $('quit').onclick=()=>{
@@ -134,6 +148,6 @@ $('quit').onclick=()=>{
   $('toast').textContent='Correct. Nobody can.';
   achieve('sock','Searched for a sock that never existed');
 };
-build(); loop();
+build();
 </script>
 </body></html>

@@ -136,7 +136,7 @@ function start(t){
   $('picker').hidden=true; $('game').hidden=false;
   scrollTo(0,0);
   $('title').textContent = THEMES[t].name + ' word search';
-  toast(t==='sports' ? 'Find the word BALL. It appears exactly once. Good luck.' : '');
+  toast(t==='sports' ? 'Find the word BALL. Good luck.' : '');
   $('grid').classList.remove('win');
   $('words').innerHTML = puzzle.words.slice().sort().map(w=>`<span data-w="${w}">${w}</span>`).join('');
   const grid=$('grid'); grid.innerHTML='';
