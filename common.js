@@ -3,7 +3,7 @@
   const page = location.pathname.split('/').pop() || 'index.html';
   const tabs = [
     ['index.html', '&lt;&gt; Code', ''],
-    ['wordsearch.html', 'Word Search', '1'],
+    ['sportsballs.html', 'Sportsballs', '1'],
     ['ispy.html', 'I Spy', '2'],
     ['pacman.html', 'Pac-Prof', '3'],
     ['minesweeper.html', 'Minesweeper', '4'],
