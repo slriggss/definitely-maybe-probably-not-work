@@ -46,8 +46,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:30px 0}
 /* pac */
 #pac{display:block;margin:0 auto;max-width:100%;background:#000;border:2px solid #1f6feb;border-radius:8px}
 .hud{display:flex;justify-content:space-between;max-width:600px;margin:0 auto 8px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
-.dpad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:12px}
-.dpad button{height:52px;font-size:22px}
 /* i spy: black Sharpie bar when an item is found (wobbly on purpose) */
 .words.marker span{position:relative}
 .words.marker span.done{text-decoration:none;color:var(--muted);border-color:var(--line)}

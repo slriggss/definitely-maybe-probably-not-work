@@ -1,8 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Word Search</title><link rel="stylesheet" href="style.css"></head>
+<title>Word Search</title><link rel="stylesheet" href="style.css">
+<style>
+  .play{display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px;max-width:1100px}
+  .play>.box:first-child{flex:1 1 220px}
+  .play>#picker,.play>#game{flex:0 1 690px;min-width:0}
+  .play>[hidden]{display:none}
+  .ws{max-width:clamp(320px,calc(100vh - 365px),460px)}
+</style></head>
 <body>
-<main>
+<main class="play">
   <div class="box">
     <h3>Instructions</h3>
     <div class="body">
@@ -28,7 +35,6 @@
   <div class="box" id="game" hidden>
     <h3><span id="title"></span></h3>
     <div class="body">
-      <p class="muted small" style="text-align:center">Click the first letter, then the last letter of a word. Words can go any direction, even backwards.</p>
       <div class="words" id="words"></div>
       <div class="toast" id="toast" style="text-align:center"></div>
       <div class="ws" id="grid"></div>
@@ -125,6 +131,7 @@ function start(t){
   theme=t; puzzle = {grid: THEMES[t].grid.map(r=>r.split('')), words: THEMES[t].words};
   found=new Set(); first=null;
   $('picker').hidden=true; $('game').hidden=false;
+  scrollTo(0,0);
   $('title').textContent = THEMES[t].name + ' word search';
   toast(t==='sports' ? 'Find the word BALL. It appears exactly once. Good luck.' : '');
   $('grid').classList.remove('win');
@@ -154,7 +161,18 @@ function pick(r,c){
     toast(theme==='sports' ? 'You found the ball. Truly the pinnacle of athletics. 🏆' : 'All words found! You may now return to your responsibilities. 🎉');
   } else toast('Found ' + w + '!');
 }
-document.querySelectorAll('.theme').forEach(b=>b.onclick=()=>start(b.dataset.t));
-$('back').onclick=()=>{$('game').hidden=true;$('picker').hidden=false;};
+// the theme lives in the URL (#music), so the browser's Back button returns to the picker
+function route(){
+  const t=location.hash.slice(1);
+  if(Object.hasOwn(THEMES,t)) start(t);
+  else { $('game').hidden=true; $('picker').hidden=false; }
+}
+document.querySelectorAll('.theme').forEach(b=>b.onclick=()=>{history.pushState({fromPicker:true},'','#'+b.dataset.t);route();});
+$('back').onclick=()=>{
+  if(history.state&&history.state.fromPicker) history.back();
+  else { history.replaceState(null,'',location.pathname); route(); }
+};
+addEventListener('popstate',route);
+route();
 </script>
 </body></html>

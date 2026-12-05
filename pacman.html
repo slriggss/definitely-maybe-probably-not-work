@@ -17,9 +17,14 @@
   .card .btn{display:block;width:100%;margin-top:10px;padding:10px;font-size:15px}
   .card .btn.plain{background:#fff;color:#000;border-color:#000}.card .btn.plain:hover{background:#eee}
   .instr li{margin-bottom:4px}
+  .instr ul{padding-left:18px;margin-bottom:0}
+  .play{display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px}
+  .play>.box:first-child{flex:1 1 220px}
+  .play>.box:last-child{flex:0 1 690px;min-width:0}
+  #pac{width:min(100%,max(420px,calc((100vh - 330px) * 1.3636)))}
 </style></head>
 <body>
-<main>
+<main class="play" style="max-width:1200px">
   <div class="box gbox">
     <h3>Instructions</h3>
     <div class="body instr">
@@ -27,7 +32,7 @@
       <ul>
         <li>Collect student papers. Better grades are worth more points (A = 4, B = 3, C = 2, D = 1, F = 0).</li>
         <li>You have <b>one minute</b>.</li>
-        <li>Move with the <b>arrow keys</b> or <b>WASD</b> (or the on-screen buttons). The clock starts on your first move.</li>
+        <li>Move with the <b>arrow keys</b> or <b>WASD</b>. The clock starts on your first move.</li>
       </ul>
     </div>
   </div>
@@ -37,10 +42,6 @@
       <div class="hud"><span>Time: <b id="time">1:00</b></span><span>Papers collected: <b id="got">0</b></span><span>Class average: <b id="avg">0%</b></span></div>
       <canvas id="pac"></canvas>
       <div class="toast" id="toast" style="text-align:center">Move to start the clock.</div>
-      <div class="dpad">
-        <span></span><button class="btn" data-d="up">▲</button><span></span>
-        <button class="btn" data-d="left">◀</button><button class="btn" data-d="down">▼</button><button class="btn" data-d="right">▶</button>
-      </div>
       <p style="text-align:center"><button class="btn" id="restart">Restart</button></p>
     </div>
   </div>
@@ -193,8 +194,7 @@ function womp(){
 const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
 function input(d){ if(over) return; queued=d; if(!started){started=true;$('toast').textContent='Go!';} }
 addEventListener('keydown',e=>{const d=KEYS[e.key]; if(d){input(d);e.preventDefault();}});
-document.querySelectorAll('.dpad button').forEach(b=>b.onclick=()=>input(b.dataset.d));
-$('restart').onclick=reset; $('retry').onclick=reset; $('ok').onclick=()=>{location.href='index.html';};
+$('restart').onclick=e=>{e.target.blur();reset();}; $('retry').onclick=reset; $('ok').onclick=()=>{location.href='index.html';};
 reset(); requestAnimationFrame(frame);
 </script>
 </body></html>
