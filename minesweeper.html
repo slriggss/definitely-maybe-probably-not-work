@@ -23,6 +23,11 @@
   .stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
   .stats span{border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:13px;background:#0d1117}
   .how{max-width:520px;margin:16px auto 0;text-align:center}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .modal[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px;max-width:420px;text-align:center}
+  .card h2{margin:0 0 8px}
+  .card .btn{display:block;width:100%;margin-top:10px;padding:10px;font-size:15px}
 </style></head>
 <body>
 <main>
@@ -53,12 +58,21 @@
     </div>
   </div>
 </main>
+
+<div class="modal" id="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="ask">
+    <h2 id="ask">Did you fail? Let's try again.</h2>
+    <button class="btn green" id="again">Yes, I want to fail again</button>
+    <button class="btn" id="enough">No, I've failed enough</button>
+  </div>
+</div>
 <script src="common.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const sq=$('sq'), face=$('face'), toast=$('toast');
 const KEY='pacheco-onesquare';
-let state='ready', flagged=false, flagMode=false, t0=0, timer=null, stats={w:0,l:0,best:null};
+const YES=['Yes, I want to fail again','Yes, again','Yes, I have learned nothing','Yes, I have no shame','Yes. This is who I am now.'];
+let fails=0, dodges=0, askTimer=null, state='ready', flagged=false, flagMode=false, t0=0, timer=null, stats={w:0,l:0,best:null};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')stats={...stats,...s};}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(stats));}catch(e){}};
 const pad=n=>String(Math.max(0,Math.min(999,n))).padStart(3,'0');
@@ -91,6 +105,12 @@ function reveal(){
   if(state==='won'||state==='lost'||flagged) return;
   startClock(); stopClock(); state='lost'; stats.l++; save();
   toast.textContent=pick(LOSE); render();
+  fails++; achieve('only-square','Clicked the only square');
+  askTimer=setTimeout(()=>{ // let the bomb have its moment
+    $('again').textContent=YES[Math.min(fails,YES.length)-1];
+    dodges=fails>=5?2:0; $('enough').style.transform='';
+    $('modal').hidden=false; $('again').focus();
+  },800);
 }
 function toggleFlag(){
   if(state==='won'||state==='lost') return;
@@ -98,11 +118,12 @@ function toggleFlag(){
   if(flagged){
     const s=stopClock(); state='won'; stats.w++;
     if(stats.best==null||s<stats.best) stats.best=s;
-    $('time').textContent=pad(s); save(); toast.textContent=pick(WIN);
+    $('time').textContent=pad(s); save(); toast.textContent=pick(WIN); achieve('found-mine','Found the mine on purpose');
   } else toast.textContent='Unflagged. Why would you do that?';
   render();
 }
 function reset(){
+  clearTimeout(askTimer); $('modal').hidden=true;
   stopClock(); state='ready'; flagged=false; $('time').textContent='000';
   toast.textContent=pick(READY); render();
 }
@@ -120,6 +141,12 @@ sq.addEventListener('pointerdown',e=>{
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>sq.addEventListener(ev,()=>clearTimeout(pressTimer)));
 sq.addEventListener('keydown',e=>{ if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFlag();} });
 face.onclick=reset; $('reset').onclick=reset;
+// from the fifth loss on, "No" dodges the cursor twice before giving in
+$('enough').addEventListener('mouseenter',()=>{
+  if(!dodges) return; dodges--;
+  $('enough').style.transform=dodges?'translate(65%,70px)':'translate(-65%,35px)';
+});
+$('again').onclick=reset; $('enough').onclick=()=>{location.href='index.html';};
 $('mode').onclick=()=>{flagMode=!flagMode;render();};
 reset();
 </script>

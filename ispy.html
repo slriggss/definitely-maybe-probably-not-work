@@ -13,7 +13,8 @@
       <div class="words marker" id="list"></div>
       <div class="toast" id="toast" style="text-align:center">Press and drag to dig through the pile. Click an item to select it.</div>
       <canvas id="pile"></canvas>
-      <p style="text-align:center;margin-top:16px"><button class="btn" id="reset">Re-pile</button></p>
+      <p style="text-align:center;margin-top:16px"><button class="btn" id="reset">Re-pile</button>
+        <button class="btn" id="quit">I can't find the sock.</button></p>
     </div>
   </div>
 </main>
@@ -116,6 +117,7 @@ function click(px,py){
       $('list').querySelector(`[data-id="${it.id}"]`).classList.add('done');
       const need=TARGETS.filter(t=>!t.absent).length;
       $('toast').textContent = found.size===need ? 'You found everything that exists! (The '+TARGETS.filter(t=>t.absent).map(t=>t.label.replace(/^an? /,'')).join(', ')+' were never there. Sorry.)' : 'Found '+TARGETS.find(t=>t.id===it.id).label+'!';
+      if(found.size===need) achieve('exists','Found everything that exists');
     } else $('toast').textContent=MISS[m++%MISS.length];
     return;
   }
@@ -127,6 +129,11 @@ cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);const mx=p[0
 const end=e=>{if(!down)return;down=false;cv.classList.remove('dig');if(moved<8)click(start[0],start[1]);};
 cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',()=>{down=false;cv.classList.remove('dig');});
 $('reset').onclick=build;
+$('quit').onclick=()=>{
+  TARGETS.filter(t=>t.absent).forEach(t=>$('list').querySelector(`[data-id="${t.id}"]`).classList.add('done'));
+  $('toast').textContent='Correct. Nobody can.';
+  achieve('sock','Searched for a sock that never existed');
+};
 build(); loop();
 </script>
 </body></html>

@@ -63,3 +63,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:30px 0}
   .desk{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;inset:0;z-index:100;background:var(--bg);padding:24px;text-align:center}
   .desk span{font-size:64px}
 }
+/* achievements */
+.achs{position:fixed;right:16px;bottom:16px;z-index:80;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.ach{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--yellow);border-radius:8px;padding:10px 16px;max-width:340px;animation:slide .3s ease-out}
+.ach>span{font-size:28px}.ach small{display:block;color:var(--yellow);font-size:12px}
+@keyframes slide{from{transform:translateX(120%)}}
+/* boss key */
+.boss{position:fixed;inset:0;z-index:90;background:#fff;color:#222;overflow:hidden;font:13px Calibri,"Segoe UI",Arial,sans-serif}
+.boss[hidden]{display:none}
+.boss-bar{background:#217346;color:#fff;padding:8px 14px}
+.boss-fx{padding:5px 14px;border-bottom:1px solid #ccc;background:#f3f3f3}
+.boss table{border-collapse:collapse;width:100%}
+.boss th,.boss td{border:1px solid #d4d4d4;padding:3px 8px;text-align:left;font-weight:400}
+.boss th{background:#f3f3f3;color:#555;text-align:center}

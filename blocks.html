@@ -82,19 +82,20 @@ function lock(){
   spawn();
 }
 function fall(){
+  if(window.bossMode) return;
   if(fits(piece.s,piece.x,piece.y+1)) piece.y++; else lock();
   draw();
 }
 function start(){ if(started) return; started=true; timer=setInterval(fall,550); toast('Good luck. It will not help.'); }
 function input(d){
-  if(over) return;
+  if(over||window.bossMode) return;
   if(!started){ start(); return; }
   const dx=d==='left'?-1:d==='right'?1:0, dy=d==='down'?1:0;
   if((dx||dy)&&fits(piece.s,piece.x+dx,piece.y+dy)){ piece.x+=dx; piece.y+=dy; }
   morph(); $('regrets').textContent=++regrets; toast(MOVED[rnd(MOVED.length)]); draw();
 }
 function end(){
-  over=true; clearInterval(timer);
+  over=true; clearInterval(timer); achieve('collapse','Built something structurally unsound');
   $('final').textContent='Rows cleared: 0. Regrets: '+regrets+'.';
   $('modal').hidden=false;
 }

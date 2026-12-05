@@ -123,13 +123,16 @@ const THEMES = {
 };
 const DIRS = [[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
 
-let theme, puzzle, found, first;
+let theme, puzzle, found, first, misses=0;
+// Sports only: commentary gets worse with every wrong guess.
+const TAUNTS=['Swing and a miss.','The crowd is getting restless.','Your coach has stopped making eye contact.','Scouts are leaving the building.','You have been benched. Keep clicking, though.','A mascot is openly laughing at you.','This broadcast has been moved to a smaller channel.',"It's four letters."];
+const miss=m=>toast(theme==='sports'?TAUNTS[Math.min(misses++,TAUNTS.length-1)]:m);
 const $ = id => document.getElementById(id);
 const toast = (m) => $('toast').textContent = m;
 
 function start(t){
   theme=t; puzzle = {grid: THEMES[t].grid.map(r=>r.split('')), words: THEMES[t].words};
-  found=new Set(); first=null;
+  found=new Set(); first=null; misses=0;
   $('picker').hidden=true; $('game').hidden=false;
   scrollTo(0,0);
   $('title').textContent = THEMES[t].name + ' word search';
@@ -147,17 +150,18 @@ function pick(r,c){
   if(!first){ first=[r,c]; cell(r,c).classList.add('sel'); return; }
   const [r0,c0]=first; cell(r0,c0).classList.remove('sel'); first=null;
   const dr=r-r0, dc=c-c0;
-  if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc))||(dr===0&&dc===0)){ toast('That is not a straight line. Geometry strikes again.'); return; }
+  if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc))||(dr===0&&dc===0)){ miss('That is not a straight line. Geometry strikes again.'); return; }
   const len=Math.max(Math.abs(dr),Math.abs(dc))+1, sr=Math.sign(dr), sc=Math.sign(dc);
   const cells=[]; let s='';
   for(let i=0;i<len;i++){const rr=r0+sr*i,cc=c0+sc*i; cells.push([rr,cc]); s+=puzzle.grid[rr][cc];}
   const rev=[...s].reverse().join('');
   const w=puzzle.words.find(w=>!found.has(w)&&(w===s||w===rev));
-  if(!w){ toast('Nope.'); return; }
+  if(!w){ miss('Nope.'); return; }
   found.add(w); cells.forEach(([a,b])=>cell(a,b).classList.add('found'));
   document.querySelector(`[data-w="${w}"]`).classList.add('done');
   if(found.size===puzzle.words.length){
     $('grid').classList.add('win');
+    if(theme==='sports') achieve('ball','Located the ball'); else achieve('words','Literate under pressure');
     toast(theme==='sports' ? 'You found the ball. Truly the pinnacle of athletics. 🏆' : 'All words found! You may now return to your responsibilities. 🎉');
   } else toast('Found ' + w + '!');
 }

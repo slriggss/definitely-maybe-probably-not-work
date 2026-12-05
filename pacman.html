@@ -83,13 +83,14 @@ const BAG=['B','B','B','C','C','C','C','D','D','F','F']; // grade mix for loose 
 const RUNNERS=[{label:'A',pts:4},{label:'A',pts:4},{label:'A',pts:4},{label:'A',pts:4}];
 const EXCUSES=['"My laptop died."','"Canvas ate it."','"I emailed it. Check spam."','"It was due TODAY?"','"I thought it was optional."','"Extension granted."'];
 
+let bubbles=[];
 let dots, pts, got, maxPts, prof, papers, queued, over, started, timeLeft;
 function reset(){
   dots=new Map(); maxPts=0;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(MAP[y][x]==='.'){const g=BAG[Math.floor(Math.random()*BAG.length)]; dots.set(x+','+y,g); maxPts+=POINTS[g];}
   RUNNERS.forEach(r=>maxPts+=r.pts);
   dots.delete('7,9'); // professor's start tile
-  pts=0; got=0; over=false; started=false; timeLeft=TIME; queued='left';
+  bubbles=[]; pts=0; got=0; over=false; started=false; timeLeft=TIME; queued='left';
   prof={x:7,y:9,tx:7,ty:9,p:1,dir:'left',speed:5};
   papers=[[1,1],[13,1],[1,7],[13,7]].map(([x,y],i)=>({x,y,tx:x,ty:y,p:1,speed:6.2,label:RUNNERS[i].label,px:-1,py:-1}));
   $('modal').hidden=true; $('toast').textContent='Move to start the clock.'; upd();
@@ -141,18 +142,23 @@ function drawPos(e){
 }
 function escape(e){
   // THE RULE: the running papers can never be caught. If the professor gets close, the paper files an excuse and reappears far away.
+  const [ox,oy]=drawPos(e); // where it was nearly caught
   const d=bfs(prof.tx,prof.ty); let best=[e.x,e.y],bv=-1;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(d[y][x]<Infinity&&d[y][x]>bv){bv=d[y][x];best=[x,y];}
   e.x=e.tx=best[0]; e.y=e.ty=best[1]; e.p=1; e.px=-1; e.py=-1;
-  $('toast').textContent=EXCUSES[Math.floor(Math.random()*EXCUSES.length)];
+  const excuse=EXCUSES[Math.floor(Math.random()*EXCUSES.length)];
+  $('toast').textContent=excuse; bubbles.push({x:ox,y:oy,text:excuse,left:1.8});
+  achieve('excuse','Received a very good excuse');
 }
 function timeUp(){
-  over=true; womp();
+  over=true; womp(); achieve('grading','Survived one minute of grading');
   $('final').textContent='Time\'s up. Final class average: '+Math.round(pts/maxPts*100)+'%.';
   $('modal').hidden=false;
 }
 function frame(t){
   const dt=Math.min(.05,(t-(frame.last||t))/1000); frame.last=t; frame.t=t;
+  if(window.bossMode){ requestAnimationFrame(frame); return; }
+  bubbles.forEach(b=>b.left-=dt); bubbles=bubbles.filter(b=>b.left>0);
   if(!over&&started){
     stepProf(dt); papers.forEach(p=>stepPaper(p,dt));
     const [px,py]=drawPos(prof);
@@ -179,6 +185,17 @@ function draw(){
   ctx.save(); ctx.translate(cx,cy); if(prof.dir==='left') ctx.scale(-1,1);
   ctx.font=(T*.85)+'px "Segoe UI Emoji","Apple Color Emoji",serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.fillStyle='#fff'; ctx.fillText('🧑‍🏫',0,2); ctx.restore();
+  bubbles.forEach(drawBubble);
+}
+function drawBubble(b){
+  ctx.font='700 15px Arial,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=ctx.measureText(b.text).width+20, h=30, ax=b.x*T+T/2, ay=b.y*T+T/2;
+  const x=Math.max(4,Math.min(cv.width-w-4,ax-w/2)), above=ay>60, y=above?ay-48:ay+18;
+  const tx=Math.max(x+12,Math.min(x+w-12,ax)), base=above?y+h:y;
+  ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
+  ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
+  ctx.beginPath(); ctx.moveTo(tx-7,base); ctx.lineTo(tx,base+(above?12:-12)); ctx.lineTo(tx+7,base); ctx.fill();
+  ctx.fillStyle='#000'; ctx.fillText(b.text,x+w/2,y+h/2+1);
 }
 function womp(){
   try{
@@ -192,7 +209,7 @@ function womp(){
   }catch(e){}
 }
 const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
-function input(d){ if(over) return; queued=d; if(!started){started=true;$('toast').textContent='Go!';} }
+function input(d){ if(over||window.bossMode) return; queued=d; if(!started){started=true;$('toast').textContent='Go!';} }
 addEventListener('keydown',e=>{const d=KEYS[e.key]; if(d){input(d);e.preventDefault();}});
 $('restart').onclick=e=>{e.target.blur();reset();}; $('retry').onclick=reset; $('ok').onclick=()=>{location.href='index.html';};
 reset(); requestAnimationFrame(frame);
