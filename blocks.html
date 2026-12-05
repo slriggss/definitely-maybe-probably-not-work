@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bad Blocks</title><link rel="stylesheet" href="style.css">
+<style>
+  #board{display:block;margin:0 auto;width:clamp(200px,calc((100vh - 370px) * .5556),400px);background:#0d1117;border:2px solid var(--line);border-radius:8px}
+  .hud{max-width:360px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .modal[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px;max-width:420px;text-align:center}
+  .card h2{margin:0 0 8px}
+</style></head>
+<body>
+<main>
+  <div class="box">
+    <h3>Bad Blocks: nothing fits</h3>
+    <div class="body">
+      <p class="muted small" style="margin-top:0;text-align:center">Arrow keys or WASD. ◀ ▶ move, ▼ hurries. Every press also gives you a completely different shape. ▲ just gives you a different shape.</p>
+      <div class="hud"><span>Rows cleared: <b>0</b></span><span>Regrets: <b id="regrets">0</b></span></div>
+      <canvas id="board"></canvas>
+      <div class="toast" id="toast" style="text-align:center">Press an arrow to begin. You'll see.</div>
+      <p style="text-align:center"><button class="btn" id="restart">Restart</button></p>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="card">
+    <h2>Structurally unsound. 🏚️</h2>
+    <p id="final"></p>
+    <button class="btn green" id="retry">Try again (why)</button>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const W=10, H=18, T=36;
+// Terribly shaped figures. X = block. Edit or add your own (keep them 5 wide or less).
+const SHAPES=[
+  ['X.X','.X.','X.X'],
+  ['XXXX.','...X.','...XX'],
+  ['X...X','XXXXX'],
+  ['XXX','X.X','XXX'],
+  ['X....','.X...','..X..','...X.'],
+  ['.X.','XXX','.X.','X.X'],
+  ['XX...','.....','...XX'],
+  ['X','X','X','X','XXX'],
+  ['XXXXX','..X..','..X..'],
+  ['X.X.X','XXXXX'],
+  ['XX.','.XX','XX.','X..'],
+  ['X...X','.....','..X..'],
+];
+const COLORS=['#f85149','#e3b341','#2ea043','#58a6ff','#bc8cff','#f778ba','#ff9b50','#39c5cf'];
+const MOVED=['That is a different shape now.','You had something there. Had.','New shape! Worse!','Rotation is a premium feature.','Have you considered not touching it?','Legal says this still counts as a block.'];
+const DENIED=['Row complete! Pending approval. Denied.','Almost a clear. One block has been returned to you.','Nice row. Shame if something happened to it.'];
+
+const cv=document.getElementById('board'), ctx=cv.getContext('2d');
+cv.width=W*T; cv.height=H*T;
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const toast=m=>$('toast').textContent=m;
+
+let grid, piece, regrets, started, over, timer;
+const cells=s=>SHAPES[s].flatMap((row,y)=>[...row].map((c,x)=>c==='X'?[x,y]:null).filter(Boolean));
+const fits=(s,px,py)=>cells(s).every(([x,y])=>px+x>=0&&px+x<W&&py+y<H&&!grid[py+y][px+x]);
+function spawn(){
+  const s=rnd(SHAPES.length);
+  piece={s,x:Math.floor((W-SHAPES[s][0].length)/2),y:0,c:COLORS[rnd(COLORS.length)]};
+  if(!fits(piece.s,piece.x,piece.y)) end();
+}
+// swap the falling piece for a different one, nudging it sideways or up if needed
+function morph(){
+  const others=SHAPES.map((_,i)=>i).filter(i=>i!==piece.s).sort(()=>Math.random()-.5);
+  for(const s of others) for(const dy of [0,-1]) for(const dx of [0,-1,1,-2,2,-3,3]){
+    const x=piece.x+dx, y=piece.y+dy;
+    if(y>=0&&fits(s,x,y)){ piece={s,x,y,c:COLORS[rnd(COLORS.length)]}; return; }
+  }
+}
+function lock(){
+  cells(piece.s).forEach(([x,y])=>grid[piece.y+y][piece.x+x]=piece.c);
+  // no row is ever allowed to clear
+  grid.forEach(row=>{ if(row.every(Boolean)){ row[rnd(W)]=null; toast(DENIED[rnd(DENIED.length)]); } });
+  spawn();
+}
+function fall(){
+  if(fits(piece.s,piece.x,piece.y+1)) piece.y++; else lock();
+  draw();
+}
+function start(){ if(started) return; started=true; timer=setInterval(fall,550); toast('Good luck. It will not help.'); }
+function input(d){
+  if(over) return;
+  if(!started){ start(); return; }
+  const dx=d==='left'?-1:d==='right'?1:0, dy=d==='down'?1:0;
+  if((dx||dy)&&fits(piece.s,piece.x+dx,piece.y+dy)){ piece.x+=dx; piece.y+=dy; }
+  morph(); $('regrets').textContent=++regrets; toast(MOVED[rnd(MOVED.length)]); draw();
+}
+function end(){
+  over=true; clearInterval(timer);
+  $('final').textContent='Rows cleared: 0. Regrets: '+regrets+'.';
+  $('modal').hidden=false;
+}
+function block(x,y,c){ ctx.fillStyle=c; ctx.fillRect(x*T+2,y*T+2,T-4,T-4); }
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  grid.forEach((row,y)=>row.forEach((c,x)=>{ if(c) block(x,y,c); }));
+  if(!over) cells(piece.s).forEach(([x,y])=>block(piece.x+x,piece.y+y,piece.c));
+}
+function reset(){
+  clearInterval(timer); grid=Array.from({length:H},()=>Array(W).fill(null));
+  regrets=0; started=false; over=false; $('regrets').textContent=0; $('modal').hidden=true;
+  toast("Press an arrow to begin. You'll see."); spawn(); draw();
+}
+const KEYS={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',s:'down',a:'left',d:'right'};
+addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return; const d=KEYS[e.key.toLowerCase()]; if(d){ e.preventDefault(); input(d); } });
+$('restart').onclick=e=>{e.target.blur();reset();}; $('retry').onclick=reset;
+reset();
+</script>
+</body></html>

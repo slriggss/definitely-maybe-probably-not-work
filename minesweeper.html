@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Square Minesweeper</title><link rel="stylesheet" href="style.css">
+<style>
+  .mw{width:max-content;max-width:100%;margin:0 auto;padding:10px;background:#21262d;border:1px solid var(--line);border-radius:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .mw-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 10px;margin-bottom:10px;background:#0d1117;border:1px solid var(--line);border-radius:6px}
+  .seg{font:700 28px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;color:var(--red);background:#000;border:1px solid var(--line);border-radius:4px;padding:4px 8px;min-width:68px;text-align:center;text-shadow:0 0 6px #f8514955}
+  .face{font-size:28px;line-height:1;width:48px;height:48px;background:#21262d;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-family:inherit;color:var(--text)}
+  .face:hover{border-color:var(--blue)}.face:active{transform:scale(.94)}
+  .field{display:flex;justify-content:center;padding:14px;background:#0d1117;border:1px solid var(--line);border-radius:6px}
+  .sq{width:132px;height:132px;font-size:64px;line-height:1;cursor:pointer;color:var(--text);font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif;
+      background:#30363d;border:6px solid;border-color:#6e7681 #161b22 #161b22 #6e7681;border-radius:4px;padding:0;display:flex;align-items:center;justify-content:center}
+  .sq:hover:not(:disabled){background:#373e47}
+  .sq:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+  .sq:active:not(:disabled){border-color:#161b22 #6e7681 #6e7681 #161b22}
+  .sq:disabled{cursor:default}
+  .sq.boom{background:var(--red);border:2px solid #0d1117;animation:shake .4s}
+  .sq.won{background:#0d1117;border:2px solid var(--green2)}
+  .sq.won.flag{animation:pop .6s}
+  @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+  .btn.on{background:#1f6feb;border-color:var(--blue)}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+  .stats span{border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:13px;background:#0d1117}
+  .how{max-width:520px;margin:16px auto 0;text-align:center}
+</style></head>
+<body>
+<main>
+  <div class="box">
+    <h3>One Square Minesweeper</h3>
+    <div class="body">
+      <p class="how muted small" style="margin-top:0">Find the mine. There is one square. Good luck.</p>
+      <div class="toast" id="toast" style="text-align:center">Right-click (or long-press) to flag the mine. Left-click to… not do that.</div>
+      <div class="mw">
+        <div class="mw-bar">
+          <div class="seg" id="mines" title="Mines remaining">001</div>
+          <button class="face" id="face" title="New game" aria-label="New game">🙂</button>
+          <div class="seg" id="time" title="Seconds elapsed">000</div>
+        </div>
+        <div class="field"><button class="sq" id="sq" aria-label="The only square. It is a mine."></button></div>
+      </div>
+      <div class="tools">
+        <button class="btn" id="mode" aria-pressed="false">🚩 Flag mode: off</button>
+        <button class="btn" id="reset">New game</button>
+      </div>
+      <div class="stats">
+        <span>Wins: <b id="sw">0</b></span>
+        <span>Losses: <b id="sl">0</b></span>
+        <span>Best time: <b id="sb">—</b></span>
+        <span>Win rate: <b id="sr">—</b></span>
+      </div>
+      <p class="muted small" style="text-align:center;margin-top:14px">Inspired by <a href="https://onesquareminesweeper.com/" target="_blank" rel="noopener">One Square Minesweeper</a>.</p>
+    </div>
+  </div>
+</main>
+<script src="common.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const sq=$('sq'), face=$('face'), toast=$('toast');
+const KEY='pacheco-onesquare';
+let state='ready', flagged=false, flagMode=false, t0=0, timer=null, stats={w:0,l:0,best:null};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')stats={...stats,...s};}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(stats));}catch(e){}};
+const pad=n=>String(Math.max(0,Math.min(999,n))).padStart(3,'0');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const LOSE=['You clicked the only square. It was the mine.','Bold strategy. There was one square.','Statistically, this was a 100% chance.','The mine says hi.','Somewhere, a minesweeping professional is crying.'];
+const WIN=['Flagged! The easiest win of your career.','You found the mine. Put it on the résumé.','Victory. Nobody is more surprised than the mine.','100% win condition achieved.','Flawless. Zero guesses required.'];
+const READY=['Right-click (or long-press) to flag the mine. Left-click to… not do that.','One square. One mine. You\'ve got this.','Hint: it\'s the square.'];
+
+function render(){
+  sq.className='sq'; sq.disabled=state==='won'||state==='lost';
+  sq.textContent = state==='lost' ? '💣' : flagged ? '🚩' : '';
+  if(state==='lost') sq.classList.add('boom');
+  if(state==='won') sq.classList.add('won','flag');
+  $('mines').textContent=pad(flagged?0:1);
+  face.textContent = state==='won'?'😎':state==='lost'?'😵':'🙂';
+  $('mode').textContent='🚩 Flag mode: '+(flagMode?'on':'off');
+  $('mode').classList.toggle('on',flagMode); $('mode').setAttribute('aria-pressed',flagMode);
+  $('sw').textContent=stats.w; $('sl').textContent=stats.l;
+  $('sb').textContent=stats.best==null?'—':stats.best+'s';
+  const n=stats.w+stats.l; $('sr').textContent=n?Math.round(stats.w/n*100)+'%':'—';
+}
+function startClock(){
+  if(timer) return; t0=Date.now();
+  timer=setInterval(()=>{$('time').textContent=pad(Math.floor((Date.now()-t0)/1000));},250);
+}
+function stopClock(){clearInterval(timer);timer=null;return Math.floor((Date.now()-t0)/1000);}
+
+function reveal(){
+  if(state==='won'||state==='lost'||flagged) return;
+  startClock(); stopClock(); state='lost'; stats.l++; save();
+  toast.textContent=pick(LOSE); render();
+}
+function toggleFlag(){
+  if(state==='won'||state==='lost') return;
+  startClock(); flagged=!flagged;
+  if(flagged){
+    const s=stopClock(); state='won'; stats.w++;
+    if(stats.best==null||s<stats.best) stats.best=s;
+    $('time').textContent=pad(s); save(); toast.textContent=pick(WIN);
+  } else toast.textContent='Unflagged. Why would you do that?';
+  render();
+}
+function reset(){
+  stopClock(); state='ready'; flagged=false; $('time').textContent='000';
+  toast.textContent=pick(READY); render();
+}
+
+// left click = reveal (or flag, in flag mode); right click = flag; long press (touch) = flag
+let pressTimer=null, longFired=false;
+sq.addEventListener('click',()=>{ if(longFired){longFired=false;return;} flagMode?toggleFlag():reveal(); });
+sq.addEventListener('contextmenu',e=>{e.preventDefault();});
+sq.addEventListener('mousedown',e=>{ if(e.button===2){e.preventDefault();toggleFlag();} });
+sq.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch') return;
+  longFired=false; clearTimeout(pressTimer);
+  pressTimer=setTimeout(()=>{longFired=true;toggleFlag();},450);
+});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>sq.addEventListener(ev,()=>clearTimeout(pressTimer)));
+sq.addEventListener('keydown',e=>{ if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFlag();} });
+face.onclick=reset; $('reset').onclick=reset;
+$('mode').onclick=()=>{flagMode=!flagMode;render();};
+reset();
+</script>
+</body></html>
